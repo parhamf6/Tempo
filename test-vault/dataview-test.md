@@ -1,6 +1,6 @@
 ```dataviewjs
 // get the time tracker plugin api instance
-let api = dv.app.plugins.plugins["simple-time-tracker"].api;
+let api = dv.app.plugins.plugins["tempo"].api;
 
 for(let page of dv.pages()) {
 	// load trackers in the file with the given path
@@ -21,7 +21,7 @@ for(let page of dv.pages()) {
 
 ```dataviewjs
 // get the time tracker plugin api instance
-let api = dv.app.plugins.plugins["simple-time-tracker"].api;
+let api = dv.app.plugins.plugins["tempo"].api;
 
 for (let page of dv.pages()) {
     // load trackers in the file with the given path

@@ -264,8 +264,8 @@ npm run lint       # eslint (includes Obsidian-specific rules)
 ```
 
 The dev build also copies `main.js`, `manifest.json`, and `styles.css` into
-`test-vault/.obsidian/plugins/simple-time-tracker/` so you can test against the
-bundled sample vault.
+`test-vault/.obsidian/plugins/tempo/` so you can test against the bundled sample
+vault.
 
 ---
 

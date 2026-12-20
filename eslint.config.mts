@@ -15,6 +15,7 @@ export default defineConfig(
         'package-lock.json',
         'tsconfig.json',
         'test-vault',
+        'test/.build',
     ]),
     {
         languageOptions: {
@@ -32,4 +33,23 @@ export default defineConfig(
     },
     ...tseslint.configs.recommendedTypeChecked,
     ...obsidianmd.configs.recommended,
+    {
+        // Tests run in Node (not inside Obsidian), so Node-only rules apply.
+        files: ['test/**/*.ts'],
+        languageOptions: {
+            globals: {
+                ...globals.node,
+            },
+        },
+        rules: {
+            'obsidianmd/no-nodejs-modules': 'off',
+            'obsidianmd/hardcoded-config-path': 'off',
+            'obsidianmd/prefer-window-timers': 'off',
+            'obsidianmd/prefer-create-el': 'off',
+            'obsidianmd/no-static-styles-assignment': 'off',
+            '@typescript-eslint/no-floating-promises': 'off',
+            '@typescript-eslint/no-restricted-imports': 'off',
+            'import/no-extraneous-dependencies': 'off',
+        },
+    },
 );

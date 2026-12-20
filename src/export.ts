@@ -33,7 +33,9 @@ function strippedEntry(entry: Entry): object {
         ret.endTime = entry.endTime;
     if (entry.tags !== undefined)
         ret.tags = entry.tags;
-    if (typeof entry.category === "string")
+    // null is meaningful: it marks "explicitly no category" (blocks
+    // inheritance), unlike undefined which means "inherit"
+    if (entry.category !== undefined)
         ret.category = entry.category;
     if (entry.color !== undefined)
         ret.color = entry.color;
@@ -83,8 +85,10 @@ function tomlEntryLines(entry: Entry, path: string): string[] {
         lines.push(`endTime = ${tomlString(entry.endTime)}`);
     if (entry.tags !== undefined)
         lines.push(`tags = [${entry.tags.map(t => tomlString(t)).join(", ")}]`);
-    if (typeof entry.category === "string")
-        lines.push(`category = ${tomlString(entry.category)}`);
+    // TOML has no null: explicit "no category" becomes an empty string,
+    // while an absent key still means "inherit"
+    if (entry.category !== undefined)
+        lines.push(`category = ${entry.category === null ? '""' : tomlString(entry.category)}`);
     if (entry.color !== undefined)
         lines.push(`color = ${tomlString(entry.color)}`);
     if (entry.note !== undefined)
@@ -119,8 +123,8 @@ function yamlEntryLines(entries: Entry[], indent: string): string[] {
             lines.push(`${indent}  startTime: ${yamlString(entry.startTime)}`);
         if (entry.endTime !== undefined)
             lines.push(`${indent}  endTime: ${yamlString(entry.endTime)}`);
-        if (typeof entry.category === "string")
-            lines.push(`${indent}  category: ${yamlString(entry.category)}`);
+        if (entry.category !== undefined)
+            lines.push(`${indent}  category: ${entry.category === null ? "null" : yamlString(entry.category)}`);
         if (entry.color !== undefined)
             lines.push(`${indent}  color: ${yamlString(entry.color)}`);
         if (entry.note !== undefined)

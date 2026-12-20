@@ -18,6 +18,9 @@ data.json
 # Exclude sourcemaps
 *.map
 
+# Headless test bundle
+/test/.build
+
 # obsidian
 workspace
 workspace.json

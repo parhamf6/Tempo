@@ -551,6 +551,13 @@ body.tempo-dragging {
     max-width: none;
 }
 
+/* invalid editable timestamp (save is blocked until fixed or cancelled) */
+.tempo-input.is-invalid,
+.tempo-input.is-invalid:focus {
+    border-color: var(--text-error);
+    box-shadow: 0 0 0 2px rgba(var(--color-red-rgb, 255, 0, 0), 0.15);
+}
+
 /* ---------- Row action icons: color-coded by what they do ---------- */
 /* higher specificity (instead of !important) so themes can still override */
 .tempo-container .tempo-table td.tempo-table-buttons {

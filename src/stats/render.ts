@@ -16,8 +16,9 @@ import {colorVar} from "../meta";
 import {invalidateStatsCache, scanEntries} from "./scan";
 import {computeStats, computeStatsForPeriod, resolveRange, StatsViewConfig} from "./aggregate";
 import {saveStatsState} from "./state";
-import {buildStatsCsv} from "./export";
-import {StatsBucket, StatsGroupBy, StatsLeaderboardRow, StatsRange, StatsRangeType, StatsResult, StatsSource, StatsState} from "./types";
+import {buildStatsCsv, statsForCsv} from "./export";
+import {RefreshGate} from "./refresh";
+import {removeSource, StatsBucket, StatsGroupBy, StatsLeaderboardRow, StatsRange, StatsRangeType, StatsResult, StatsSource, StatsState} from "./types";
 
 type GetFile = () => string;
 
@@ -54,7 +55,6 @@ export function displayStats(
     const bottom = element.createDiv({cls: "tempo-bottom"});
 
     let refreshButton: ButtonComponent;
-    let refreshing = false;
 
     // chart drill-down: which bucket is selected and whether the view is filtered to it
     let selectedKey: number | null = null;
@@ -97,10 +97,9 @@ export function displayStats(
         await onChange();
     };
 
-    const refresh = async (): Promise<void> => {
-        if (refreshing)
-            return;
-        refreshing = true;
+    const refresh = (): Promise<void> => refreshGate.request();
+
+    const doRefresh = async (): Promise<void> => {
         refreshButton?.setDisabled(true);
         try {
             const scanned = await scanEntries(app, state.sources);
@@ -159,10 +158,11 @@ export function displayStats(
             panelEnterPending = false;
             restoreStatsUiState(resultsSection, uiState);
         } finally {
-            refreshing = false;
             refreshButton?.setDisabled(false);
         }
     };
+    // a change arriving mid-scan is replayed instead of dropped
+    const refreshGate = new RefreshGate(doRefresh);
 
     const onChange = async (): Promise<void> => {
         await save();
@@ -184,8 +184,14 @@ export function displayStats(
 
     const exportButton = new ButtonComponent(bottom).onClick(async () => {
         const scanned = await scanEntries(app, state.sources);
-        const result = computeStats(scanned.entries, state.range, scanned.fileCount, viewConfig());
-        await navigator.clipboard.writeText(buildStatsCsv(result, settings, groupBy()));
+        // export exactly what the block is showing: the date navigator's
+        // session offset and a drilled-down/filtered day both apply
+        const result = computeStats(scanned.entries, {...state.range, offset: rangeOffset || undefined}, scanned.fileCount, viewConfig());
+        const selected = selectedKey !== null
+            ? result.buckets.find(b => b.start === selectedKey) ?? null
+            : null;
+        const exported = statsForCsv(result, scanned.entries, selected, filterActive, scanned.fileCount, viewConfig());
+        await navigator.clipboard.writeText(buildStatsCsv(exported, settings, groupBy()));
     });
     setIcon(exportButton.buttonEl.createSpan({cls: "tempo-btn-icon"}), "clipboard-copy");
     exportButton.buttonEl.createSpan({text: "Copy stats as CSV"});
@@ -286,7 +292,10 @@ export function renderSources(container: HTMLElement, state: StatsState, onChang
                 .setIcon("lucide-trash")
                 .setTooltip("Remove")
                 .onClick(async () => {
-                    state.sources = state.sources.filter(s => s.id !== source.id);
+                    // mutate in place: callers may hold this array by reference
+                    // (the settings tab's status-bar scope passes the live
+                    // settings array), so reassigning would lose the removal
+                    removeSource(state.sources, source.id);
                     rerenderList();
                     await onChange();
                 });

@@ -37,13 +37,13 @@ const context = await esbuild.context({
         copy({
             assets: [{
                 from: "./manifest.json",
-                to: "./test-vault/.obsidian/plugins/simple-time-tracker/manifest.json"
+                to: "./test-vault/.obsidian/plugins/tempo/manifest.json"
             }, {
                 from: "./main.js",
-                to: "./test-vault/.obsidian/plugins/simple-time-tracker/main.js"
+                to: "./test-vault/.obsidian/plugins/tempo/main.js"
             }, {
                 from: "./styles.css",
-                to: "./test-vault/.obsidian/plugins/simple-time-tracker/styles.css"
+                to: "./test-vault/.obsidian/plugins/tempo/styles.css"
             }]
         }),
     ],

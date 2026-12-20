@@ -712,19 +712,29 @@ function showResetConfirm(app: App): Promise<ResetChoice> {
     });
 }
 
-function removeEntry(entries: Entry[], toRemove: Entry): boolean {
+export function removeEntry(entries: Entry[], toRemove: Entry): boolean {
     if (entries.contains(toRemove)) {
         entries.remove(toRemove);
         return true;
     } else {
         for (let entry of entries) {
             if (entry.subEntries && removeEntry(entry.subEntries, toRemove)) {
-                // if we only have one sub entry remaining, we can merge back into our main entry
+                // if we only have one sub entry remaining, we can merge back
+                // into our main entry — but only when that child is a plain
+                // leaf: flattening a nested group would delete its subtree,
+                // and a tagged/categorized/noted child would lose its data
                 if (entry.subEntries.length == 1) {
-                    let single = entry.subEntries[0]!;
-                    entry.startTime = single.startTime;
-                    entry.endTime = single.endTime;
-                    entry.subEntries = undefined;
+                    const single = entry.subEntries[0]!;
+                    const hasOwnData = !!single.subEntries ||
+                        (single.tags?.length ?? 0) > 0 ||
+                        single.category !== undefined ||
+                        single.color !== undefined ||
+                        single.note !== undefined;
+                    if (!hasOwnData) {
+                        entry.startTime = single.startTime;
+                        entry.endTime = single.endTime;
+                        entry.subEntries = undefined;
+                    }
                 }
                 return true;
             }
@@ -828,8 +838,11 @@ function formatEditableTimestamp(timestamp: string, settings: TempoSettings): st
     return moment(timestamp).format(settings.editableTimestampFormat);
 }
 
-function unformatEditableTimestamp(formatted: string, settings: TempoSettings): string {
-    return moment(formatted, settings.editableTimestampFormat).toISOString();
+export function unformatEditableTimestamp(formatted: string, settings: TempoSettings): string | undefined {
+    const parsed = moment(formatted, settings.editableTimestampFormat);
+    // never let an unparseable edit become a stored null (which would turn
+    // the segment back into a running one on reload)
+    return parsed.isValid() ? parsed.toISOString() : undefined;
 }
 
 function updateLegacyInfo(entries: Entry[]): void {
@@ -1106,6 +1119,17 @@ function addEditableTableRow(ctx: RowContext, entry: Entry, table: HTMLTableElem
     }
 
     async function saveChanges() {
+        const startInvalid = startField.hasInvalidInput();
+        const endInvalid = !entryRunning && endField.hasInvalidInput();
+        if (startInvalid || endInvalid) {
+            // keep the editor open and mark the bad field instead of saving
+            // an unparseable timestamp
+            startField.setInvalid(startInvalid);
+            endField.setInvalid(endInvalid);
+            return;
+        }
+        startField.setInvalid(false);
+        endField.setInvalid(false);
         entry.name = nameField.endEdit();
         expandButton.buttonEl.style.display = null as unknown as string;
         startField.endEdit();
@@ -1123,6 +1147,8 @@ function addEditableTableRow(ctx: RowContext, entry: Entry, table: HTMLTableElem
     function startEditing() {
         nameField.beginEdit(entry.name, true);
         expandButton.buttonEl.setCssProps({ display: "none" });
+        startField.setInvalid(false);
+        endField.setInvalid(false);
         // only allow editing start and end times if we don't have sub entries
         if (!entry.subEntries) {
             startField.beginEdit(entry.startTime!);
@@ -1143,6 +1169,8 @@ function addEditableTableRow(ctx: RowContext, entry: Entry, table: HTMLTableElem
             if (!entryRunning) {
                 endField.endEdit();
             }
+            startField.setInvalid(false);
+            endField.setInvalid(false);
             expandButton.buttonEl.style.display = null as unknown as string;
             void editButton.setIcon("lucide-pencil");
             editButton.buttonEl.removeClass("tempo-action-editing");
@@ -1554,7 +1582,7 @@ class EditableField {
     }
 }
 
-class EditableTimestampField extends EditableField {
+export class EditableTimestampField extends EditableField {
     settings: TempoSettings;
 
     constructor(row: HTMLTableRowElement, value: string, settings: TempoSettings) {
@@ -1568,12 +1596,15 @@ class EditableTimestampField extends EditableField {
 
     endEdit(): string {
         const value = this.box.getValue();
-        let displayValue = value;
         if (value) {
             const timestamp = unformatEditableTimestamp(value, this.settings);
-            displayValue = formatTimestamp(timestamp, this.settings);
+            // invalid input keeps the previous label (saveChanges blocks it;
+            // this is the cancel path)
+            if (timestamp)
+                this.label.setText(formatTimestamp(timestamp, this.settings));
+        } else {
+            this.label.setText("");
         }
-        this.label.setText(displayValue);
         this.box.inputEl.hide();
         this.label.hidden = false;
         return value;
@@ -1584,6 +1615,22 @@ class EditableTimestampField extends EditableField {
             return unformatEditableTimestamp(this.box.getValue(), this.settings);
         } else {
             return undefined;
+        }
+    }
+
+    hasInvalidInput(): boolean {
+        const value = this.box.getValue().trim();
+        return value.length > 0 && unformatEditableTimestamp(value, this.settings) === undefined;
+    }
+
+    setInvalid(invalid: boolean): void {
+        this.box.inputEl.toggleClass("is-invalid", invalid);
+        if (invalid) {
+            this.box.inputEl.setAttr("aria-invalid", "true");
+            this.box.inputEl.setAttr("title", `Invalid date — use ${this.settings.editableTimestampFormat}`);
+        } else {
+            this.box.inputEl.removeAttribute("aria-invalid");
+            this.box.inputEl.removeAttribute("title");
         }
     }
 }

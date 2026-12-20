@@ -16,6 +16,15 @@ export interface StatsSource {
     caseSensitive?: boolean;
 }
 
+// Removes a source in place: callers may hold this array by reference (the
+// settings tab's status-bar scope passes the live settings array), so
+// reassigning would lose the removal.
+export function removeSource(sources: StatsSource[], id: string): void {
+    const idx = sources.findIndex(s => s.id === id);
+    if (idx >= 0)
+        sources.splice(idx, 1);
+}
+
 export type StatsRangeType = "today" | "days" | "custom";
 
 export interface StatsRange {

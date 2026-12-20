@@ -13,6 +13,7 @@ type MomentUnit = "day" | "days" | "week" | "weeks" | "month" | "months" | "year
 
 export interface Moment {
     valueOf(): number;
+    isValid(): boolean;
     year(): number;
     clone(): Moment;
     toISOString(): string;
